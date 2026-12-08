@@ -56,6 +56,10 @@ namespace ChunjiinPad
 
         // 탭 판정 상태
         bool touching, moved;
+        // 트랙패드 왼쪽 이 비율만큼은 키패드, 나머지 오른쪽은 마우스
+        const double KeypadFraction = 2.0 / 3.0;
+        bool touchInKeypad;
+        DateTime keypadLiftTime = DateTime.MinValue;
         DateTime downTime;
         int downX, downY, maxContacts;
         string debugInfo = "";
@@ -71,7 +75,7 @@ namespace ChunjiinPad
             DoubleBuffered = true;
             AutoScaleMode = AutoScaleMode.None;
             var wa = Screen.PrimaryScreen.WorkingArea;
-            Size = new Size(330, 380);
+            Size = new Size(450, 380);
             Location = new Point(wa.Right - Width - 24, wa.Bottom - Height - 24);
 
             hookProc = MouseHook;
@@ -153,7 +157,10 @@ namespace ChunjiinPad
 
         IntPtr MouseHook(int nCode, IntPtr wParam, IntPtr lParam)
         {
-            if (nCode >= 0 && active) return (IntPtr)1;
+            // 키패드 영역을 만지는 동안(+손 뗀 직후 탭 클릭)만 마우스를 막음
+            if (nCode >= 0 && active &&
+                ((touching && touchInKeypad) || (DateTime.Now - keypadLiftTime).TotalMilliseconds < 400))
+                return (IntPtr)1;
             return Native.CallNextHookEx(hook, nCode, wParam, lParam);
         }
 
@@ -276,6 +283,7 @@ namespace ChunjiinPad
                 {
                     touching = true; moved = false;
                     downTime = now; downX = (int)x; downY = (int)y; maxContacts = contacts;
+                    touchInKeypad = downX - d.MinX < (d.MaxX - d.MinX) * KeypadFraction;
                 }
                 else
                 {
@@ -289,12 +297,14 @@ namespace ChunjiinPad
             else if (touching)
             {
                 touching = false;
+                if (!touchInKeypad) return; // 마우스 영역
+                keypadLiftTime = now;
                 if (!moved && (now - downTime).TotalMilliseconds < 450)
                 {
                     if (maxContacts >= 2) PressEnter();
                     else
                     {
-                        int col = (downX - d.MinX) * 3 / (d.MaxX - d.MinX + 1);
+                        int col = (int)((downX - d.MinX) * 3 / ((d.MaxX - d.MinX + 1) * KeypadFraction));
                         int row = (downY - d.MinY) * 4 / (d.MaxY - d.MinY + 1);
                         col = Math.Max(0, Math.Min(2, col));
                         row = Math.Max(0, Math.Min(3, row));
@@ -342,7 +352,8 @@ namespace ChunjiinPad
             var g = e.Graphics;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             const int top = 44;
-            int cw = ClientSize.Width / 3, ch = (ClientSize.Height - top) / 4;
+            int padW = (int)(ClientSize.Width * KeypadFraction);
+            int cw = padW / 3, ch = (ClientSize.Height - top) / 4;
 
             using (var small = new Font("Malgun Gothic", 9f))
             using (var big = new Font("Malgun Gothic", 18f, FontStyle.Bold))
@@ -362,6 +373,10 @@ namespace ChunjiinPad
                     g.DrawRectangle(grid, rc);
                     g.DrawString(Labels[i], Labels[i].Length > 2 ? mid : big, Brushes.White, rc, fmt);
                 }
+                var mouseRc = new Rectangle(padW, top, ClientSize.Width - padW - 1, ch * 4);
+                using (var mb = new SolidBrush(Color.FromArgb(45, 45, 52))) g.FillRectangle(mb, mouseRc);
+                g.DrawRectangle(grid, mouseRc);
+                g.DrawString("마우스", mid, Brushes.Gray, mouseRc, fmt);
             }
         }
 
