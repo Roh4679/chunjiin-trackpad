@@ -58,6 +58,7 @@ namespace ChunjiinPad
         bool touching, moved;
         DateTime downTime;
         int downX, downY, maxContacts;
+        string debugInfo = "";
 
         public PadForm()
         {
@@ -265,6 +266,9 @@ namespace ChunjiinPad
             for (int i = 0; i < Math.Min(contacts, d.Links.Count); i++)
                 if (Tip(d, d.Links[i], r)) { anyTip = true; break; }
 
+            debugInfo = $"좌표 {x},{y}  범위 X {d.MinX}~{d.MaxX}, Y {d.MinY}~{d.MaxY}  손가락 {contacts}";
+            Invalidate();
+
             var now = DateTime.Now;
             if (anyTip)
             {
@@ -348,7 +352,7 @@ namespace ChunjiinPad
             {
                 string comp = engine.Text();
                 g.DrawString("천지인  ·  두 손가락 탭 = Enter  ·  Ctrl+Alt+Space 끄기", small, Brushes.Gray, 8, 4);
-                g.DrawString(comp.Length > 0 ? "조합 중: " + comp : " ", mid, Brushes.White, 8, 20);
+                g.DrawString(comp.Length > 0 ? "조합 중: " + comp : debugInfo, comp.Length > 0 ? mid : small, comp.Length > 0 ? Brushes.White : Brushes.Orange, 8, 22);
 
                 var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 for (int i = 0; i < 12; i++)
