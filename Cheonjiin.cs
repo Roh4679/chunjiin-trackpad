@@ -50,7 +50,7 @@ namespace ChunjiinPad
         };
 
         /// <summary>같은 자음 키를 이 시간 안에 다시 누르면 다음 글자로 바뀜(ㄱ→ㅋ→ㄲ).</summary>
-        public TimeSpan CycleTimeout = TimeSpan.FromSeconds(1.0);
+        public TimeSpan CycleTimeout = TimeSpan.FromSeconds(0.5);
 
         readonly List<Unit> units = new List<Unit>();
 
